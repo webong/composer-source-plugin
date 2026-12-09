@@ -167,6 +167,71 @@ The Lua files and every other unselected path are removed. Selected surface
 names are sorted, so declaration order does not matter. An unknown surface is
 an error, not a no-op.
 
+## Choosing surfaces from the command line (since 0.6.0)
+
+You do not have to read the author's manifest or edit `projections` by hand.
+
+```sh
+composer source:surfaces                    # every package that offers surfaces
+composer source:surfaces acme/monolith      # one package in detail
+```
+
+```text
+acme/monolith 1.4.0  projected
+  [x] core        LICENSE, composer.json, src/Core/**
+  [x] javascript  resources/javascript/**, src/JavaScript/**
+  [ ] lua         resources/lua/**, src/Lua/**  (adding needs a reinstall)
+```
+
+Patterns are shown after inheritance is resolved; `!pattern` marks an
+exclusion. Each package reports one status:
+
+| Status | Meaning |
+| --- | --- |
+| `full package` | Not projected; nothing pruned. |
+| `projected` | Installed tree and `composer-source.lock` match the selection. |
+| `pending` | The selection changed but has not been applied or recorded yet. |
+| `pruned, not configured` | The projection was removed; the tree is still pruned. |
+| `not installed` | Configured, but the package is not installed. |
+| `cannot project` | The package is a workspace, loader or mirror. |
+
+The command exits non-zero when any projection is pending, not installed or
+stale, so CI can catch a selection that was edited but never applied. `--json`
+gives the same data, including a `needs_reinstall` flag per surface and the
+`next` commands.
+
+`source:project` edits the selection and prints what to run next:
+
+```sh
+composer source:project acme/monolith core javascript    # set the selection
+composer source:project acme/monolith --add lua           # widen
+composer source:project acme/monolith --remove javascript # narrow
+composer source:project acme/monolith --clear             # back to the full package
+composer source:project acme/monolith                     # pick interactively
+composer source:project acme/monolith core --dry-run      # show, do not write
+```
+
+```text
+Changing acme/monolith: [core, javascript] -> [core, javascript, lua]
+Updated composer.json.
+Next: composer reinstall acme/monolith then composer update --lock
+```
+
+Names are checked against the installed package before anything is written,
+with a suggestion for typos. The resulting configuration is validated like
+plugin activation would (no mirror, loader or workspace conflicts), and a
+selection cannot become empty; use `--clear` instead. `--clear` also drops the
+package's entry from `composer-source.lock`. Lists may be comma-separated
+(`core,javascript`).
+
+The command never installs or reinstalls anything. The `Next:` line is exact:
+
+- `composer update --lock` applies a narrowing or a first selection and records
+  state without upgrading any package (it also refreshes the lock hash, which
+  covers `extra`);
+- `composer reinstall <pkg>` comes first when files the new selection needs
+  were already pruned, or when clearing a projection.
+
 ## Mandatory files
 
 The plugin always retains:

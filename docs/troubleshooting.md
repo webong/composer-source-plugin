@@ -17,7 +17,7 @@ design; run Composer again.
 | --- | --- |
 | Nothing happens at all | `allow-plugins`, first run, `--no-plugins`, `--no-scripts`. |
 | Workspace installed from the registry | `composer source:workspaces`, then `composer update <pkg>`. |
-| Projection did not run | Plugin active? Full package still present? State missing? |
+| Projection did not run | `composer source:surfaces <pkg>` shows the status and next command. |
 | Alias missing | Run `composer dump-autoload -vvv`; check prefix and generated files. |
 | Mirror did not sync | Package installed? Autoload dumped? Check the warning. |
 | State mismatch on install | Run `composer update` to advance committed state. |
@@ -27,6 +27,8 @@ Useful commands:
 ```sh
 composer source:workspaces          # workspace graph and version problems
 composer source:workspaces --json   # machine-readable form
+composer source:surfaces            # surfaces on offer and projection status
+composer source:project <pkg> ...   # change a projection, prints the next step
 composer show acme/core             # dist/source type and version
 composer dump-autoload -vvv         # regenerate aliases with detail
 composer diagnose                  # general Composer health

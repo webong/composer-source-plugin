@@ -42,6 +42,8 @@ Aliases compose with all of them.
 
 Since 0.5.0, authors can declare `"surfaces": ["src/composer.json", "ext/*/composer.json"]`. Mark each local manifest with `extra.source-plugin.surface`; its directory supplies the files, and `extends` composes groups. Existing explicit surface maps remain compatible. See [directory-owned surfaces](docs/projections.md#directory-owned-surfaces-since-050).
 
+Consumers can list what a package offers with `composer source:surfaces acme/monolith` and change the selection with `composer source:project acme/monolith core --add lua`, which validates names and prints the exact `composer update --lock` or `composer reinstall` step. See [choosing surfaces from the command line](docs/projections.md#choosing-surfaces-from-the-command-line-since-060).
+
 ## Publish multiple packages from one repository
 
 The initial [publication and Packagist catalog workflow](docs/publication.md) reuses workspace declarations to split package-root branches, tag releases and generate `dist/composer/composer-packages.json`. A catalog package on Packagist can advertise that index: consumers run `composer source:catalog vendor/catalog:^1` once, then use ordinary `composer require` entries without per-package `extra` configuration. This is metadata discovery through Packagist, not automatic Packagist indexing of subdirectories. These commands require plugin 0.5.0 or newer.
@@ -152,6 +154,8 @@ rebased source after the autoloader is dumped. See
 | Ship one package, install selected modules | [`projections`](docs/projections.md) with author-declared `surfaces` |
 | Replace an old namespace everywhere | [`aliases`](docs/aliases.md) with `"type": "rebase"` |
 | Inspect workspace versions and overrides | `composer source:workspaces [--json]` |
+| See which surfaces a package offers | `composer source:surfaces [vendor/package]` |
+| Select, widen or narrow surfaces | `composer source:project vendor/package core --add lua` |
 
 ## How it works
 
