@@ -59,8 +59,10 @@ contains "$LAB/out" 'full package' 'unprojected package reports full'
 check "[ $code -eq 0 ]" 'overview exits 0 with nothing pending'
 run source:surfaces acme/monolith > "$LAB/out"
 contains "$LAB/out" '[ ] javascript  LICENSE, src/Core, src/JavaScript' 'detail resolves inherited patterns'
-run source:surfaces acme/monolith --json > "$LAB/json"
-check "php -r '\$j=json_decode(file_get_contents(\$argv[1]),true); exit(\$j[\"packages\"][0][\"status\"]===\"full\" && count(\$j[\"packages\"][0][\"surfaces\"])===3 ? 0 : 1);' '$LAB/json'" 'json reports status and surfaces'
+# stdout only. Composer 2.3 on PHP 8.4 prints a "Deprecated:" notice about its
+# own code to stdout before it boots, so parse from the first line opening "{".
+( cd "$CONSUMER" && composer source:surfaces acme/monolith --json 2>/dev/null ) > "$LAB/json"
+check "php -r 'preg_match(\"/^\\{.*\\z/ms\", file_get_contents(\$argv[1]), \$m); \$j=json_decode(\$m[0] ?? \"\", true); exit(\$j[\"packages\"][0][\"status\"]===\"full\" && count(\$j[\"packages\"][0][\"surfaces\"])===3 ? 0 : 1);' '$LAB/json'" 'json reports status and surfaces'
 
 echo '== source:project validates names =='
 run source:project acme/monolith javscript > "$LAB/out"; code=$?
