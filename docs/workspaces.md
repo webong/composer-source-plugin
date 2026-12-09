@@ -202,8 +202,18 @@ Add `--json` for tooling:
             "requires": { "acme/util": "^1.0" }
         }
     ],
-    "problems": []
+    "problems": [],
+    "warnings": []
 }
+```
+
+Warnings point out configuration that is valid but probably not what you meant
+(since 0.6.0). They do not change the exit code:
+
+```text
+Workspace pattern [plugins/*] matched no package with a composer.json.
+Workspace [acme/util] is linked but neither the root nor another workspace requires it, so it is only installed if some other package does. Add "acme/util": "@dev" to require if you want it.
+Workspace [acme/core] uses the published package because extra.source-plugin.loaders.acme/core is "outline".
 ```
 
 The command exits non-zero when any version problem is found and prints all of
@@ -282,8 +292,9 @@ plugin does not activate.
   publish packages.
 - **No per-workspace configuration.** All matched packages share `symlink` and
   exclusions.
-- **Glob typos degrade quietly.** A pattern that matches nothing is ignored by
-  design; use literal paths where a typo should be loud.
+- **Glob typos only warn.** A pattern that matches nothing is ignored during
+  resolution; `composer source:workspaces` warns about it. Use literal paths
+  where a typo should fail.
 - **Path dists, not registry versions.** A workspace is a working tree, not an
   immutable release.
 - **`--no-plugins` is not a supported resolution path.** Recorded lock entries

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Add `composer source:surfaces [package] [--json]`: lists the surfaces installed packages declare, resolved patterns, the selection, and whether each projection is applied, pending or stale. Exits non-zero for unapplied selections.
+- Add `composer source:project <package> [surfaces...]` with `--add`, `--remove`, `--clear`, `--dry-run` and an interactive picker. It validates names (with suggestions) and feature conflicts before editing `composer.json`, and prints the exact `composer update --lock` / `composer reinstall` step. `--clear` also removes the package's committed projection state.
+- `composer source:workspaces` now warns about glob patterns that match nothing, linked workspaces nothing requires, and workspaces routed to the published package by an `outline` loader. JSON output gains a `warnings` list.
+
 ## 0.5.1 — 2026-11-16
 
 - Fix committed workspace discovery when nested Composer manifests create their parent directories first.

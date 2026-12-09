@@ -13,6 +13,12 @@ final class CommandProvider implements CommandProviderCapability
      */
     public function getCommands(): array
     {
-        return [new WorkspacesCommand(), new PublishCommand(), new CatalogCommand()];
+        return [
+            new WorkspacesCommand(),
+            new SurfacesCommand(),
+            new ProjectCommand(),
+            new PublishCommand(),
+            new CatalogCommand(),
+        ];
     }
 }

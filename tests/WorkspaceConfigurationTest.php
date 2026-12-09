@@ -294,6 +294,30 @@ final class WorkspaceConfigurationTest extends TestCase
     }
 
     /** @param array<string, mixed> $manifest */
+    public function testUnmatchedPatternsReportsGlobsThatYieldNoPackage(): void
+    {
+        $this->package('packages/core', ['name' => 'acme/core']);
+        mkdir($this->root . '/plugins/empty', 0777, true);
+        $this->package('legacy/old', ['name' => 'acme/old']);
+
+        $unmatched = WorkspaceConfiguration::unmatchedPatterns([
+            'include' => ['packages/*', 'plugins/*', 'missing/*', 'legacy/*'],
+            'exclude' => ['legacy/old'],
+        ], $this->root);
+
+        self::assertSame(['plugins/*', 'missing/*', 'legacy/*'], $unmatched);
+    }
+
+    public function testUnrequiredListsLinkedPackagesNothingRequires(): void
+    {
+        $this->package('packages/core', ['name' => 'acme/core', 'require' => ['acme/util' => '*']]);
+        $this->package('packages/util', ['name' => 'acme/util']);
+        $this->package('packages/extra', ['name' => 'acme/extra']);
+        $workspaces = WorkspaceConfiguration::parse(['packages/*'], $this->root);
+
+        self::assertSame(['acme/extra'], WorkspaceConfiguration::unrequired(['acme/core' => '@dev'], $workspaces));
+    }
+
     private function package(string $relative, array $manifest): void
     {
         $directory = $this->root . '/' . $relative;
