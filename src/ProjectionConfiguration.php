@@ -39,22 +39,9 @@ final class ProjectionConfiguration
                 throw new InvalidArgumentException(sprintf('Projection [%s] is configured more than once.', $package));
             }
 
-            if ($package === self::PLUGIN_PACKAGE) {
-                throw new InvalidArgumentException('You cannot project the source plugin itself; it must remain fully installed to run.');
-            }
-
-            if (isset($mirrorNames[$package])) {
-                throw new InvalidArgumentException(sprintf(
-                    'Package [%s] cannot be both projected and mirrored: a mirror synchronizes the full package into a working copy, while a projection removes files from the installed package. Configure one or the other.',
-                    $package,
-                ));
-            }
-
-            if (isset($loaderNames[$package])) {
-                throw new InvalidArgumentException(sprintf(
-                    'Package [%s] cannot be both projected and loadable: a loader chooses a source candidate before resolution, while a projection acts on the installed package after download. Configure one or the other.',
-                    $package,
-                ));
+            $conflict = self::conflictFor($package, $mirrorNames, $loaderNames);
+            if ($conflict !== null) {
+                throw new InvalidArgumentException($conflict);
             }
 
             if (! is_array($configuration)) {
@@ -118,6 +105,44 @@ final class ProjectionConfiguration
         ksort($definitions);
 
         return $definitions;
+    }
+
+    /**
+     * Why a package cannot be projected under this configuration, or null.
+     *
+     * @param array<string, mixed> $mirrors
+     * @param array<string, mixed> $loaders including generated workspace loaders
+     */
+    public static function conflict(string $package, array $mirrors = [], array $loaders = []): ?string
+    {
+        return self::conflictFor(strtolower(trim($package)), self::packageKeys($mirrors), self::packageKeys($loaders));
+    }
+
+    /**
+     * @param array<string, true> $mirrorNames
+     * @param array<string, true> $loaderNames
+     */
+    private static function conflictFor(string $package, array $mirrorNames, array $loaderNames): ?string
+    {
+        if ($package === self::PLUGIN_PACKAGE) {
+            return 'You cannot project the source plugin itself; it must remain fully installed to run.';
+        }
+
+        if (isset($mirrorNames[$package])) {
+            return sprintf(
+                'Package [%s] cannot be both projected and mirrored: a mirror synchronizes the full package into a working copy, while a projection removes files from the installed package. Configure one or the other.',
+                $package,
+            );
+        }
+
+        if (isset($loaderNames[$package])) {
+            return sprintf(
+                'Package [%s] cannot be both projected and loadable: a loader chooses a source candidate before resolution, while a projection acts on the installed package after download. Configure one or the other.',
+                $package,
+            );
+        }
+
+        return null;
     }
 
     /**

@@ -182,8 +182,37 @@ final class ProjectionPlanner
      */
     private function assertWideningIsMaterializable(array $surfaces, ?array $previousMarker, bool $freshInstall): void
     {
-        if ($freshInstall || $previousMarker === null) {
+        if ($freshInstall) {
             return;
+        }
+
+        $missing = self::filesToRestore($this->surfaces, $surfaces, $previousMarker);
+        if ($missing !== []) {
+            $previous = $previousMarker['surfaces'] ?? [];
+            throw new RuntimeException(sprintf(
+                'Cannot widen projection of [%s]: %d previously removed file(s) are needed by the newly selected surface(s) [%s], including [%s]. Reinstall the package to restore the full archive: composer reinstall %s',
+                $this->package,
+                count($missing),
+                implode(', ', array_values(array_diff($surfaces, is_array($previous) ? $previous : []))),
+                $missing[0],
+                $this->package,
+            ));
+        }
+    }
+
+    /**
+     * Previously removed files that a selection needs back. Non-empty means the
+     * selection can only be applied after Composer re-extracts the archive.
+     *
+     * @param array<string, SurfaceDefinition> $definitions
+     * @param list<string> $selected
+     * @param array<string, mixed>|null $previousMarker
+     * @return list<string> sorted package-relative paths
+     */
+    public static function filesToRestore(array $definitions, array $selected, ?array $previousMarker): array
+    {
+        if ($previousMarker === null) {
+            return [];
         }
 
         $previous = $previousMarker['surfaces'] ?? [];
@@ -191,14 +220,14 @@ final class ProjectionPlanner
             throw new RuntimeException('Invalid projection marker: surfaces must be a list.');
         }
 
-        $newlySelected = array_values(array_diff($surfaces, $previous));
+        $newlySelected = array_values(array_diff($selected, $previous));
         if ($newlySelected === []) {
-            return;
+            return [];
         }
 
         $removed = $previousMarker['removed'] ?? [];
         if (! is_array($removed) || $removed === []) {
-            return;
+            return [];
         }
 
         $missing = [];
@@ -207,23 +236,14 @@ final class ProjectionPlanner
                 throw new RuntimeException('Invalid projection marker: removed must contain relative paths.');
             }
             foreach ($newlySelected as $name) {
-                if ($this->surfaces[$name]->matches($path)) {
+                if (isset($definitions[$name]) && $definitions[$name]->matches($path)) {
                     $missing[] = $path;
                     break;
                 }
             }
         }
+        sort($missing);
 
-        if ($missing !== []) {
-            sort($missing);
-            throw new RuntimeException(sprintf(
-                'Cannot widen projection of [%s]: %d previously removed file(s) are needed by the newly selected surface(s) [%s], including [%s]. Reinstall the package to restore the full archive: composer reinstall %s',
-                $this->package,
-                count($missing),
-                implode(', ', $newlySelected),
-                $missing[0],
-                $this->package,
-            ));
-        }
+        return $missing;
     }
 }
