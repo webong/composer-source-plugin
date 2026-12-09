@@ -47,10 +47,32 @@ final class WorkspacesCommand extends BaseCommand
                 $problems[] = $exception->getMessage();
             }
 
-            $problems = array_merge($problems, WorkspaceConfiguration::problems(
-                WorkspaceConfiguration::composerRequires($composer),
-                $active,
-            ));
+            $requires = WorkspaceConfiguration::composerRequires($composer);
+            $problems = array_merge($problems, WorkspaceConfiguration::problems($requires, $active));
+
+            $warnings = [];
+            $raw = SourcePluginConfig::workspaces($composer);
+            if ($raw !== []) {
+                foreach (WorkspaceConfiguration::unmatchedPatterns($raw, WorkspaceConfiguration::rootDirectory($composer)) as $pattern) {
+                    $warnings[] = sprintf('Workspace pattern [%s] matched no package with a composer.json.', $pattern);
+                }
+            }
+            foreach (WorkspaceConfiguration::unrequired($requires, $active) as $package) {
+                $warnings[] = sprintf(
+                    'Workspace [%s] is linked but neither the root nor another workspace requires it, so it is only installed if some other package does. Add "%s": "@dev" to require if you want it.',
+                    $package,
+                    $package,
+                );
+            }
+            foreach ($workspaces as $package => $workspace) {
+                if (! isset($active[$package])) {
+                    $warnings[] = sprintf(
+                        'Workspace [%s] uses the published package because extra.source-plugin.loaders.%s is "outline".',
+                        $package,
+                        $package,
+                    );
+                }
+            }
         } catch (InvalidArgumentException $exception) {
             $output->writeln('<error>' . $exception->getMessage() . '</error>');
 
@@ -58,9 +80,9 @@ final class WorkspacesCommand extends BaseCommand
         }
 
         if ($input->getOption('json')) {
-            $output->writeln($this->json($workspaces, $active, $problems));
+            $output->writeln($this->json($workspaces, $active, $problems, $warnings));
         } else {
-            $this->report($output, $workspaces, $active, $problems);
+            $this->report($output, $workspaces, $active, $problems, $warnings);
         }
 
         return $problems === [] ? 0 : 1;
@@ -70,15 +92,20 @@ final class WorkspacesCommand extends BaseCommand
      * @param array<string, WorkspaceDefinition> $workspaces
      * @param array<string, WorkspaceDefinition> $active
      * @param list<string> $problems
+     * @param list<string> $warnings
      */
     private function report(
         OutputInterface $output,
         array $workspaces,
         array $active,
         array $problems,
+        array $warnings = [],
     ): void {
         if ($workspaces === []) {
             $output->writeln('No workspaces are configured under extra.source-plugin.workspaces.');
+            foreach ($warnings as $warning) {
+                $output->writeln('<warning>' . $warning . '</warning>');
+            }
 
             return;
         }
@@ -104,6 +131,10 @@ final class WorkspacesCommand extends BaseCommand
             }
         }
 
+        foreach ($warnings as $warning) {
+            $output->writeln('<warning>' . $warning . '</warning>');
+        }
+
         foreach ($problems as $problem) {
             $output->writeln('<error>' . $problem . '</error>');
         }
@@ -113,8 +144,9 @@ final class WorkspacesCommand extends BaseCommand
      * @param array<string, WorkspaceDefinition> $workspaces
      * @param array<string, WorkspaceDefinition> $active
      * @param list<string> $problems
+     * @param list<string> $warnings
      */
-    private function json(array $workspaces, array $active, array $problems): string
+    private function json(array $workspaces, array $active, array $problems, array $warnings = []): string
     {
         $packages = [];
         foreach ($workspaces as $package => $workspace) {
@@ -129,7 +161,7 @@ final class WorkspacesCommand extends BaseCommand
         }
 
         return (string) json_encode(
-            ['workspaces' => $packages, 'problems' => $problems],
+            ['workspaces' => $packages, 'problems' => $problems, 'warnings' => $warnings],
             JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES,
         );
     }

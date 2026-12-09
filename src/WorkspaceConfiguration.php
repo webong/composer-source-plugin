@@ -103,6 +103,57 @@ final class WorkspaceConfiguration
     }
 
     /**
+     * Glob include patterns that contribute no workspace. Discovery ignores
+     * them by design; diagnostics surface them so a typo is not silent.
+     *
+     * @param array<string, mixed> $workspaces raw extra.source-plugin.workspaces
+     * @return list<string>
+     */
+    public static function unmatchedPatterns(array $workspaces, string $rootDir): array
+    {
+        $config = self::normalize($workspaces);
+        $unmatched = [];
+        foreach ($config['include'] as $pattern) {
+            if (strpbrk($pattern, '*?[') === false) {
+                continue; // Literal paths already fail loudly when missing.
+            }
+            $single = ['include' => [$pattern], 'exclude' => $config['exclude']];
+            if (self::parse($single, $rootDir) === []) {
+                $unmatched[] = $pattern;
+            }
+        }
+
+        return $unmatched;
+    }
+
+    /**
+     * Linked workspaces that neither the root nor another linked workspace
+     * requires. Linking only offers a candidate; without a requirement
+     * Composer never installs it.
+     *
+     * @param array<string, string> $rootRequires
+     * @param array<string, WorkspaceDefinition> $active
+     * @return list<string>
+     */
+    public static function unrequired(array $rootRequires, array $active): array
+    {
+        $required = [];
+        foreach (array_keys($rootRequires) as $package) {
+            $required[strtolower((string) $package)] = true;
+        }
+        foreach ($active as $workspace) {
+            foreach (array_keys($workspace->requires) as $package) {
+                $required[strtolower((string) $package)] = true;
+            }
+        }
+
+        return array_values(array_filter(
+            array_keys($active),
+            static fn (string $package): bool => ! isset($required[$package]),
+        ));
+    }
+
+    /**
      * Workspace packages behave like loaders for conflict validation: a mirror
      * needs the remote package installed, and a projection deletes files from
      * the installed package, so neither can apply to a local source of truth.
